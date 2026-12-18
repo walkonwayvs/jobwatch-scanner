@@ -1203,6 +1203,12 @@ def main():
     hits += check_hackodds(config, seen)
     log(" sniper")
     hits += check_sniper(config, seen)
+    log(" funded company careers pages")
+    try:
+        import careers
+        hits += careers.check(config, seen, log)
+    except Exception as e:
+        log(f"  ! careers check failed ({type(e).__name__}: {e})")
 
     hits = drop_blocked(config, hits)
     log(" hackathon check")
