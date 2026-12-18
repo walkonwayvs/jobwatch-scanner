@@ -59,6 +59,29 @@ of hard rules and score at least `min_fit` out of 10 for how well it suits
 what you build. At most `per_day` post, best first. Most days that is
 zero, which is the point.
 
+**Careers pages of recently funded companies.** Small teams that just
+raised money often post roles only on their own website, with an email
+address to apply to. No job board ever carries them. I found a role this
+way by hand: a project-hunting bot flagged a company's raise, I clicked
+through to its site, and the role was on a hiring page two clicks in.
+Nothing in this script could have seen it.
+
+So `careers.py` takes every company from the last 90 days of weekly
+funding lists, finds its website, follows any careers, jobs or hiring
+link, and reads the roles. Boards on Greenhouse, Lever, Ashby and
+Recruitee are read from their public feeds; anything else is read as a
+page, with a rendering fallback for pages that only load in a browser.
+An LLM lists the roles and keeps only the ones that match who you are,
+the same way the hackathon check does. Each company is rechecked once a
+week until 90 days after its raise, because a lot of startups take a
+couple of months after a round to start hiring.
+
+It runs on the same cron as everything else and is capped per run, so
+the first day works through the backlog and after that each run only
+rechecks the handful of companies that are due. It depends on two
+helpers from a separate private project (the funding-list reader and the
+website reader), so it won't run from this repo on its own.
+
 The check uses FLOP inference first if `flop.key` and `flop.model` exist,
 and DeepSeek otherwise. If the call fails, those hackathons are left
 unseen and retried on the next run rather than lost. The rules and the
@@ -71,6 +94,7 @@ Alerts are tagged so you can tell them apart at a glance:
 
 - `[JOB]`: a paid role or contract
 - `[JOB · US-only?]`: a paid role that looks limited to the US
+- `[JOB · funded]`: a role on the careers page of a company that just raised
 - `[PROJECT]`: an early network worth investigating
 - `[INFRA]`: a matching commit or release on a watched repo
 - `[HACKATHON]`: a hackathon that passed the AI check
@@ -172,6 +196,17 @@ raised an error outside the network try block and crashed the run before
 anything was saved. Every fetch error is now caught, and entries without
 a real link are skipped.
 
+**Dover's job search.** Dover hosts job boards for a lot of small
+startups and exposes a search across all of them. Every request from a
+server came back `429 Too Many Requests`, including the very first one.
+Dover boards are still read when a company's own site links to one.
+
+**Careers sites that refuse servers.** Some careers pages return nothing
+at all to a script, and a rendering service gets back a few hundred
+characters of loading shell. Treating that as "no open roles" would
+silently hide them, so a page that can't be read is retried the next day
+instead of being marked as checked.
+
 ## Setup
 
 ```bash
@@ -240,6 +275,9 @@ better source anyway.
 | File                  | Purpose                              |
 |-----------------------|--------------------------------------|
 | `jobwatch.py`         | The script                           |
+| `careers.py`          | Careers pages of funded companies    |
+| `test_careers.py`     | Offline tests for `careers.py`       |
+| `careers_rows.json`   | Today's funded-company list (cache)  |
 | `config.example.json` | Template — copy to `config.json`     |
 | `seen.json`           | What you have already been told      |
 | `token.txt`           | GitHub token (gitignored)            |
