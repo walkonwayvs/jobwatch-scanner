@@ -11,3 +11,5 @@ hack_budget.json
 deepseek.key
 flop.key
 flop.model
+careers_rows.json
+*.bak*
