@@ -557,5 +557,11 @@
     "per_day": 3,
     "min_days_left": 5,
     "batch_max": 25
+  },
+  "careers": {
+    "enabled": true,
+    "days": 90,
+    "recheck_days": 7,
+    "max_companies_per_run": 40
   }
 }
