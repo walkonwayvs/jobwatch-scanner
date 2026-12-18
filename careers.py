@@ -37,7 +37,7 @@ CAREER_WORDS = re.compile(
 CAREER_PATH = re.compile(r'/(?:careers?|jobs|hiring|join(?:-us)?|open-roles|vacancies)(?:/|$|\.html)', re.I)
 ATS = ('ashbyhq.com', 'greenhouse.io', 'lever.co', 'workable.com', 'wellfound.com', 'breezy.hr',
        'recruitee.com', 'teamtailor.com', 'bamboohr.com', 'workatastartup.com', 'gem.com', 'pinpointhq.com',
-       'polymer.co', 'jobs.personio', 'rippling.com', 'web3.career', 'cryptojobslist.com')
+       'polymer.co', 'jobs.personio', 'rippling.com', 'web3.career', 'cryptojobslist.com', 'dover.com')
 SOCIAL = ('x.com', 'twitter.com', 'linkedin.com', 't.me', 'discord', 'facebook', 'instagram', 'youtube',
           'medium.com', 'github.com', 'crypto-fundraising.info')
 
