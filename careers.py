@@ -113,6 +113,56 @@ def read_page(u):
     return b1, (t1 if len(t1) >= len(t2) else t2), p1 + '\n' + p2
 
 
+GH_SKIP = {'sponsors', 'features', 'topics', 'marketplace', 'about', 'login', 'apps', 'settings', 'collections',
+           'explore', 'enterprise', 'pricing', 'security', 'site', 'contact', 'customer-stories', 'readme'}
+
+
+def github_owner(page, base):
+    """GitHub org or user the company links from its own homepage, or None."""
+    for u, _ in _links(page, base):
+        if _host(u) not in ('github.com', 'www.github.com'):
+            continue
+        parts = [x for x in urlsplit(u).path.split('/') if x]
+        if parts[:1] == ['orgs'] and len(parts) > 1:
+            return parts[1]
+        if parts and parts[0].lower() not in GH_SKIP:
+            return parts[0]
+    return None
+
+
+def _gh(path):
+    headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'jobwatch-careers'}
+    tok = JW / 'token.txt'
+    if tok.exists():
+        headers['Authorization'] = 'Bearer ' + tok.read_text().strip()
+    with urlopen(Request('https://api.github.com/' + path, headers=headers), timeout=20) as r:
+        return json.loads(r.read())
+
+
+def github_line(owner):
+    """One short line on whether there is public code to contribute to before applying."""
+    if not owner:
+        return 'no GitHub linked on their site'
+    try:
+        from urllib.parse import quote
+        user = _gh(f'users/{owner}')
+        scope = 'org' if user.get('type') == 'Organization' else 'user'
+        repos = _gh(f'users/{owner}/repos?sort=pushed&per_page=1')
+        pushed = ''
+        if repos:
+            from datetime import datetime, timezone
+            when = datetime.fromisoformat(repos[0]['pushed_at'].replace('Z', '+00:00'))
+            pushed = f", last push {(datetime.now(timezone.utc) - when).days}d ago"
+        counts = []
+        for label in ('good first issue', 'help wanted'):
+            q = quote(f'{scope}:{owner} is:issue is:open label:"{label}"')
+            counts.append(_gh(f'search/issues?q={q}&per_page=1').get('total_count', 0))
+        return (f"GitHub github.com/{owner}: {user.get('public_repos', 0)} repos{pushed}, "
+                f"{counts[0]} good first issues, {counts[1]} help wanted")
+    except Exception:
+        return f'GitHub github.com/{owner} (could not check)'
+
+
 def _key(name):
     return re.sub(r'[^a-z0-9]', '', name.lower())
 
@@ -211,6 +261,8 @@ def check_company(row):
         if feeds and all(t == EMPTY for t in feeds) and len(feeds) == len(texts):
             return 'done', [], texts[0][0], 'job board has no open roles'
         roles = _ai(name, texts)
+        if any(r.get('keep') is True for r in roles):
+            row['_github'] = github_line(github_owner(page, base))
         return 'done', roles, texts[0][0], f'{len(roles)} roles read'
     except Exception as e:
         return 'retry', [], None, f'{type(e).__name__}: {e}'
@@ -253,7 +305,8 @@ def to_hits(row, roles, careers_url):
         label = 'JOB · funded · US-only?' if r.get('us_only') is True else 'JOB · funded'
         amount = row.get('amount') or 'undisclosed'
         hits.append({'source': f"{row['name']} (raised {amount})", 'title': str(r['title']).strip()[:120],
-                     'detail': str(r.get('where') or '').strip()[:60], 'url': url,
+                     'detail': str(r.get('where') or '').strip()[:60] + (' · ' + row['_github'] if row.get('_github') else ''),
+                     'url': url,
                      'matched': str(r.get('why') or 'role on their careers page').strip()[:120],
                      'label': label})
     return hits
@@ -311,6 +364,8 @@ def _main():
             print('careers links:', career_links(p, b, site) if p else 'site did not load')
         status, roles, curl, note = check_company(row)
         print(f'status {status}: {note} | careers page {curl}')
+        if row.get('_github'):
+            print(row['_github'])
         for r in roles:
             print(f"  {'KEEP' if r.get('keep') is True else 'skip'} | {r.get('title')} | {r.get('where')} | {r.get('why')}")
         return
