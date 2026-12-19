@@ -82,6 +82,14 @@ rechecks the handful of companies that are due. It depends on two
 helpers from a separate private project (the funding-list reader and the
 website reader), so it won't run from this repo on its own.
 
+Every role it posts ends with a GitHub line: the company's public code if
+its site links any, when it was last pushed, and how many open issues are
+tagged "good first issue" or "help wanted". A small team that just raised
+and has open issues is a chance to fix something real before applying, so
+the application doesn't land cold. "No GitHub linked" doesn't always mean
+there's no code, though. Founders often run their own open-source projects
+that the company site never mentions, so those still need a look by hand.
+
 The check uses FLOP inference first if `flop.key` and `flop.model` exist,
 and DeepSeek otherwise. If the call fails, those hackathons are left
 unseen and retried on the next run rather than lost. The rules and the
