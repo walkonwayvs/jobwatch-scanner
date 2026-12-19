@@ -19,6 +19,21 @@ ok(C.career_links(ats, 'https://foo.xyz/', 'https://foo.xyz/')[0] == 'https://jo
 ok(C.career_links('<a href="https://linkedin.com/company/foo/jobs">Jobs</a><a href="https://other.com/jobs">x</a>', 'https://foo.xyz/', 'https://foo.xyz/') == [], 'LinkedIn and other sites ignored')
 ok(C.career_links('<a href="/about">About</a>', 'https://foo.xyz/', 'https://foo.xyz/') == [], 'no careers link -> nothing')
 
+# GitHub line, with a fake GitHub API
+def fake_gh(path):
+    if path.startswith('users/acme-labs/repos'): return [{'pushed_at': '2026-12-17T00:00:00Z'}]
+    if path.startswith('users/acme-labs'): return {'type': 'Organization', 'public_repos': 12}
+    if path.startswith('search/issues'): return {'total_count': 3 if 'good' in path else 1}
+    raise RuntimeError('unexpected ' + path)
+C._gh = fake_gh
+ok(C.github_owner('<a href="https://github.com/acme-labs/core">Code</a>', 'https://acme.io/') == 'acme-labs', 'GitHub org found from a repo link')
+ok(C.github_owner('[GitHub](https://github.com/orgs/acme-labs/repositories)', 'https://acme.io/') == 'acme-labs', 'GitHub org found from an orgs link')
+ok(C.github_owner('<a href="https://github.com/sponsors/x">Sponsor</a>', 'https://acme.io/') is None, 'GitHub sponsor links ignored')
+line = C.github_line('acme-labs')
+ok('12 repos' in line and '3 good first issues' in line and '1 help wanted' in line, 'GitHub line has repos and open issues')
+ok(C.github_line(None) == 'no GitHub linked on their site', 'says so when no GitHub is linked')
+ok('could not check' in C.github_line('broken-org'), 'GitHub errors do not break the check')
+
 # full flow with fake network
 pages = {'https://sequent.inc/': home, 'https://sequent.inc/hiring/': '<h1>Research Engineer</h1>' + 'x '*300,
          'https://acme.io/': '<a href="/careers">Careers</a>', 'https://acme.io/careers': 'roles ' * 150}
@@ -39,6 +54,7 @@ seen = {}
 hits = C.check({}, seen, log=print)
 ok(len(hits) == 2, 'only the 2 kept roles posted')
 ok(hits[0]['url'] == 'https://sequent.inc/hiring/' and hits[0]['label'] == 'JOB · funded', 'role with no link points at hiring page')
+ok('no GitHub linked' in hits[0]['detail'], 'posted role carries the GitHub line')
 ok(hits[1]['label'] == 'JOB · funded · US-only?', 'US-only role tagged, not dropped')
 ok('careers-check:sequent' in seen and 'careers-check:nosite' in seen, 'clean checks marked')
 ok(seen['careers-check:acme'] < time.time()-6*86400 and seen['careers-check:down'] < time.time()-6*86400, 'AI failure and dead site retried tomorrow')
